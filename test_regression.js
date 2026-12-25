@@ -171,6 +171,10 @@ async function runAllTests() {
     assert(typeof listeners["btn-submit-nol:click"] === 'function', "놀티켓 모니터링 추가 버튼(btn-submit-nol) 클릭 리스너 정상 바인딩");
     assert(typeof listeners["btn-share-dismiss:click"] === 'function', "공유 감시 배너 닫기 버튼(btn-share-dismiss) 리스너 정상 바인딩");
     assert(typeof listeners["btn-share-apply:click"] === 'function', "공유 감시 배너 적용 버튼(btn-share-apply) 리스너 정상 바인딩");
+    assert(typeof listeners["btn-toggle-add-section:click"] === 'function', "새 예약 추가 영역 접기/펼치기 버튼(btn-toggle-add-section) 리스너 정상 바인딩");
+    assert(typeof listeners["btn-toggle-compact:click"] === 'function', "간단히/자세히 보기 전환 버튼(btn-toggle-compact) 리스너 정상 바인딩");
+    assert(typeof listeners["btn-toggle-hidden-drawer:click"] === 'function', "숨긴 목록 서랍 버튼(btn-toggle-hidden-drawer) 리스너 정상 바인딩");
+    assert(typeof listeners["btn-scroll-top:click"] === 'function', "맨 위로 플로팅 버튼(btn-scroll-top) 리스너 정상 바인딩");
   } catch (err) {
     assert(false, `DOM 초기화 런타임 오류 발생: ${err.message}`);
   } finally {

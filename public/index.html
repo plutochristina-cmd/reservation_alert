@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css?v=3.1">
 </head>
 <body>
   <div id="app-container">
@@ -69,6 +69,16 @@
 
     <!-- 4. Add Section (Tabs: Live Search vs CatchTable vs NOL Ticket vs URL) -->
     <section class="add-section" id="add-section">
+      <div class="add-section-header">
+        <button type="button" class="btn-toggle-add-section" id="btn-toggle-add-section" aria-expanded="true">
+          <span class="add-toggle-left">
+            <span>➕</span>
+            <span>새 예약 · 티켓팅 추가</span>
+          </span>
+          <span class="add-toggle-chevron" id="add-toggle-chevron">접기 ▴</span>
+        </button>
+      </div>
+      <div class="add-section-body" id="add-section-body">
       <!-- Mode Tabs -->
       <div class="mode-tabs" role="tablist">
         <button type="button" class="tab-btn active" id="tab-search" role="tab" aria-selected="true">
@@ -298,6 +308,7 @@
           <span>+ 예약 모니터링 추가</span>
         </button>
       </div>
+      </div><!-- /.add-section-body -->
     </section>
 
     <!-- 5. Reservations List Section -->
@@ -316,22 +327,47 @@
         </div>
       </div>
 
+      <!-- Platform Filter Tabs & Compact Mode Toolbar -->
+      <div class="list-toolbar" id="list-toolbar">
+        <div class="filter-tabs" id="list-filter-tabs" role="tablist">
+          <button type="button" class="filter-tab active" data-filter="all">전체 <span class="filter-cnt" id="cnt-all">0</span></button>
+          <button type="button" class="filter-tab" data-filter="naver">🟢 네이버 <span class="filter-cnt" id="cnt-naver">0</span></button>
+          <button type="button" class="filter-tab" data-filter="catchtable">🍽️ 캐치테이블 <span class="filter-cnt" id="cnt-catchtable">0</span></button>
+          <button type="button" class="filter-tab" data-filter="nol">🎫 놀티켓 <span class="filter-cnt" id="cnt-nol">0</span></button>
+        </div>
+        <button type="button" class="btn-compact-toggle" id="btn-toggle-compact" title="간단히/자세히 보기 전환">
+          <span id="compact-toggle-label">☰ 간단히</span>
+        </button>
+      </div>
+
       <!-- Dynamic Cards Container -->
       <div id="reservations-list"></div>
+
+      <!-- Hidden Items Collapsible Drawer -->
+      <div class="hidden-drawer" id="hidden-drawer" style="display: none;">
+        <button type="button" class="btn-hidden-drawer" id="btn-toggle-hidden-drawer" aria-expanded="false">
+          <span id="hidden-drawer-label">🙈 숨긴 목록 (0개)</span>
+          <span class="hidden-chevron" id="hidden-drawer-chevron">펼치기 ▾</span>
+        </button>
+        <div class="hidden-list-container" id="hidden-reservations-list" style="display: none;"></div>
+      </div>
 
       <!-- Empty State -->
       <div class="empty-state" id="empty-state">
         <div class="empty-icon">📭</div>
-        <div class="empty-title">등록된 예약이 없습니다</div>
-        <p class="empty-desc">위 입력창에 네이버 예약 링크를 붙여넣어 나만의 빈자리 알리미를 시작해 보세요.</p>
+        <div class="empty-title" id="empty-title">등록된 예약이 없습니다</div>
+        <p class="empty-desc" id="empty-desc">위 입력창에 네이버 예약 링크를 붙여넣어 나만의 빈자리 알리미를 시작해 보세요.</p>
       </div>
     </section>
   </div>
+
+  <!-- Floating Scroll-to-Top Button -->
+  <button type="button" class="btn-scroll-top" id="btn-scroll-top" title="맨 위로 이동" aria-label="맨 위로 이동">⬆️</button>
 
   <!-- Toast Notification -->
   <div id="toast" role="alert" aria-live="polite"></div>
 
   <!-- Scripts -->
-  <script src="/app.js?v=3.0"></script>
+  <script src="/app.js?v=3.1"></script>
 </body>
 </html>

@@ -1479,3 +1479,356 @@ input:checked + .slider:before {
   margin-top: 4px;
 }
 
+
+/* =========================================================================
+   Mobile UX Improvements: Collapsible Add, Filter Tabs, Compact, Pin, Hide, Scroll-Top
+   ========================================================================= */
+
+/* 1. Collapsible Add Section Header */
+.add-section-header {
+  margin-bottom: 0;
+}
+
+.btn-toggle-add-section {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-toggle-add-section:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.add-toggle-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.add-toggle-chevron {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  font-weight: 600;
+}
+
+.add-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.add-section.collapsed {
+  padding-top: 12px;
+  padding-bottom: 12px;
+  gap: 0;
+}
+
+.add-section.collapsed .add-section-body {
+  display: none;
+}
+
+/* 2. List Toolbar: Platform Filter Tabs + Compact Toggle */
+.list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filter-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 2px;
+}
+
+.filter-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-tab {
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.18s ease;
+}
+
+.filter-tab:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.filter-tab.active {
+  background: rgba(3, 199, 90, 0.18);
+  border-color: var(--naver-green);
+  color: #fff;
+  font-weight: 700;
+}
+
+.filter-tab.active[data-filter="catchtable"] {
+  background: rgba(255, 82, 56, 0.2);
+  border-color: #ff5238;
+}
+
+.filter-tab.active[data-filter="nol"] {
+  background: rgba(139, 92, 246, 0.22);
+  border-color: #8b5cf6;
+}
+
+.filter-cnt {
+  font-size: 0.68rem;
+  background: rgba(0, 0, 0, 0.28);
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  color: var(--text-secondary);
+}
+
+.filter-tab.active .filter-cnt {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.btn-compact-toggle {
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-compact-toggle:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.btn-compact-toggle.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #7dd3fc;
+}
+
+/* 3. Card Pin, Move-Up, Hide Utility Buttons */
+.card-controls-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.card-util-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-card-util {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  padding: 0;
+}
+
+.btn-card-util:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.btn-card-util:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.btn-card-util.pinned {
+  background: rgba(250, 204, 21, 0.18);
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fde047;
+}
+
+.reservation-card.is-pinned {
+  border-color: rgba(250, 204, 21, 0.35);
+  box-shadow: 0 4px 18px -4px rgba(250, 204, 21, 0.14);
+}
+
+.reservation-card.is-paused {
+  opacity: 0.68;
+}
+
+.pin-chip {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #fde047;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  padding: 1px 6px;
+  border-radius: 5px;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+/* 4. Compact Mode (1-line summary + Tap to Expand) */
+.reservation-card.compact-card {
+  padding: 12px 14px;
+  gap: 8px;
+}
+
+.reservation-card.compact-card .card-titles {
+  cursor: pointer;
+}
+
+.reservation-card.compact-card:not(.expanded) .card-period-badge,
+.reservation-card.compact-card:not(.expanded) .slot-label-row,
+.reservation-card.compact-card:not(.expanded) .card-bottom,
+.reservation-card.compact-card:not(.expanded) .card-util-btns {
+  display: none;
+}
+
+.reservation-card.compact-card:not(.expanded) .slot-badge-box {
+  padding: 6px 10px;
+}
+
+.reservation-card.compact-card:not(.expanded) .slot-value {
+  font-size: 0.78rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+.compact-expand-hint {
+  display: none;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  margin-left: 6px;
+  font-weight: 500;
+}
+
+.reservation-card.compact-card .compact-expand-hint {
+  display: inline;
+}
+
+/* 5. Hidden Items Collapsible Drawer */
+.hidden-drawer {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btn-hidden-drawer {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-hidden-drawer:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.hidden-list-container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hidden-list-container .reservation-card {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+/* 6. Floating Scroll-to-Top Button */
+.btn-scroll-top {
+  position: fixed;
+  right: 18px;
+  bottom: 24px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.9);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px);
+  transition: all 0.22s ease;
+  z-index: 90;
+}
+
+.btn-scroll-top.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.btn-scroll-top:hover {
+  background: var(--naver-green);
+  border-color: var(--naver-green);
+  transform: translateY(-2px);
+}

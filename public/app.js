@@ -549,9 +549,138 @@ async function checkNaverSlotsLive(bizTypeId, bizId, itemId, sDate, eDate) {
   return [];
 }
 
-function renderReservationCard(res) {
+// =========================================================================
+// 5-1. 모바일 UI 편의 상태 관리 (플랫폼 필터, 📌 고정, 숨기기, 순서, 컴팩트, 추가창 접기)
+// =========================================================================
+let cachedReservations = [];
+const UI_PREFS_KEY = "reservation_alert_ui_prefs_v1";
+
+function loadUiPrefs() {
+  const defaults = {
+    filter: "all",
+    compact: false,
+    addCollapsed: false,
+    pinnedIds: [],
+    hiddenIds: [],
+    customOrder: [],
+    hiddenDrawerOpen: false
+  };
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(UI_PREFS_KEY) : null;
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      filter: parsed.filter || "all",
+      compact: Boolean(parsed.compact),
+      addCollapsed: Boolean(parsed.addCollapsed),
+      pinnedIds: Array.isArray(parsed.pinnedIds) ? parsed.pinnedIds : [],
+      hiddenIds: Array.isArray(parsed.hiddenIds) ? parsed.hiddenIds : [],
+      customOrder: Array.isArray(parsed.customOrder) ? parsed.customOrder : [],
+      hiddenDrawerOpen: Boolean(parsed.hiddenDrawerOpen)
+    };
+  } catch (e) {
+    return defaults;
+  }
+}
+
+let uiPrefs = loadUiPrefs();
+
+function saveUiPrefs() {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(UI_PREFS_KEY, JSON.stringify(uiPrefs));
+    }
+  } catch (e) {}
+}
+
+function getPlatformKey(res) {
+  if (res.business_type_id === 99) return "nol";
+  if (res.business_type_id === 88) return "catchtable";
+  return "naver";
+}
+
+function sortReservationsByPrefs(items) {
+  const pinSet = new Set(uiPrefs.pinnedIds);
+  const orderMap = new Map();
+  uiPrefs.customOrder.forEach((id, idx) => orderMap.set(String(id), idx));
+
+  return [...items].sort((a, b) => {
+    const idA = String(a.id);
+    const idB = String(b.id);
+    const pinA = pinSet.has(idA) ? 0 : 1;
+    const pinB = pinSet.has(idB) ? 0 : 1;
+    if (pinA !== pinB) return pinA - pinB;
+
+    if (pinA === 0 && pinB === 0) {
+      return uiPrefs.pinnedIds.indexOf(idA) - uiPrefs.pinnedIds.indexOf(idB);
+    }
+
+    const ordA = orderMap.has(idA) ? orderMap.get(idA) : 999999;
+    const ordB = orderMap.has(idB) ? orderMap.get(idB) : 999999;
+    if (ordA !== ordB) return ordA - ordB;
+    return 0;
+  });
+}
+
+function setAddSectionCollapsed(collapsed, persist = true) {
+  const section = document.getElementById("add-section");
+  const btn = document.getElementById("btn-toggle-add-section");
+  const chevron = document.getElementById("add-toggle-chevron");
+  uiPrefs.addCollapsed = Boolean(collapsed);
+  if (persist) saveUiPrefs();
+  if (section && section.classList) {
+    if (uiPrefs.addCollapsed) section.classList.add("collapsed");
+    else section.classList.remove("collapsed");
+  }
+  if (btn && btn.setAttribute) {
+    btn.setAttribute("aria-expanded", uiPrefs.addCollapsed ? "false" : "true");
+  }
+  if (chevron) {
+    chevron.textContent = uiPrefs.addCollapsed ? "펼치기 ▾" : "접기 ▴";
+  }
+}
+
+function moveReservationUp(targetId, currentVisibleIds) {
+  const idStr = String(targetId);
+  const idx = currentVisibleIds.indexOf(idStr);
+  if (idx <= 0) return;
+
+  const isPinned = uiPrefs.pinnedIds.includes(idStr);
+  if (isPinned) {
+    const pIdx = uiPrefs.pinnedIds.indexOf(idStr);
+    if (pIdx > 0) {
+      const tmp = uiPrefs.pinnedIds[pIdx - 1];
+      uiPrefs.pinnedIds[pIdx - 1] = uiPrefs.pinnedIds[pIdx];
+      uiPrefs.pinnedIds[pIdx] = tmp;
+    }
+  } else {
+    const allIds = sortReservationsByPrefs(cachedReservations).map(r => String(r.id));
+    const curOrder = [...allIds];
+    const prevId = currentVisibleIds[idx - 1];
+    const posA = curOrder.indexOf(idStr);
+    const posB = curOrder.indexOf(prevId);
+    if (posA > -1 && posB > -1) {
+      curOrder.splice(posA, 1);
+      curOrder.splice(posB, 0, idStr);
+      uiPrefs.customOrder = curOrder;
+    }
+  }
+  saveUiPrefs();
+  renderFilteredLists();
+}
+
+function renderReservationCard(res, opts = {}) {
+  const isPinned = Boolean(opts.isPinned);
+  const isHidden = Boolean(opts.isHidden);
+  const canMoveUp = Boolean(opts.canMoveUp);
+  const compactMode = Boolean(opts.compactMode);
+  const visibleIds = opts.visibleIds || [];
+
   const card = document.createElement("div");
-  card.className = "reservation-card";
+  card.className = "reservation-card"
+    + (isPinned ? " is-pinned" : "")
+    + (!res.is_active ? " is-paused" : "")
+    + (compactMode ? " compact-card" : "");
   card.id = `card-${res.id}`;
 
   const isNol = (res.business_type_id === 99);
@@ -663,18 +792,28 @@ function renderReservationCard(res) {
 
   card.innerHTML = `
     <div class="card-top">
-      <div class="card-titles">
-        ${platformBadge}
-        <h4>${res.biz_name}</h4>
+      <div class="card-titles" id="titles-${res.id}">
+        <div>
+          ${platformBadge}
+          ${isPinned ? '<span class="pin-chip">📌 고정</span>' : ''}
+        </div>
+        <h4>${res.biz_name}<span class="compact-expand-hint">▾</span></h4>
         <p>${res.item_name}</p>
         ${castBadgesHtml}
         ${periodBadgeHtml}
       </div>
-      <div class="switch-container">
-        <label class="switch">
-          <input type="checkbox" id="toggle-${res.id}" ${res.is_active ? "checked" : ""}>
-          <span class="slider"></span>
-        </label>
+      <div class="card-controls-right">
+        <div class="switch-container">
+          <label class="switch">
+            <input type="checkbox" id="toggle-${res.id}" ${res.is_active ? "checked" : ""}>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="card-util-btns">
+          ${!isHidden ? `<button type="button" class="btn-card-util${isPinned ? " pinned" : ""}" id="pin-btn-${res.id}" title="${isPinned ? "상단 고정 해제" : "맨 위에 고정"}">📌</button>` : ""}
+          ${!isHidden ? `<button type="button" class="btn-card-util" id="up-btn-${res.id}" title="위로 올리기" ${canMoveUp ? "" : "disabled"}>▲</button>` : ""}
+          <button type="button" class="btn-card-util" id="hide-btn-${res.id}" title="${isHidden ? "목록에 다시 표시" : "목록에서 숨기기"}">${isHidden ? "👁️" : "🙈"}</button>
+        </div>
       </div>
     </div>
     
@@ -699,8 +838,62 @@ function renderReservationCard(res) {
     </div>
   `;
 
+  // 컴팩트 모드에서 카드 제목 영역 탭 시 상세 펼침/접힘
+  const titlesEl = card.querySelector(`#titles-${res.id}`);
+  if (titlesEl) {
+    titlesEl.addEventListener("click", () => {
+      if (card.classList.contains("compact-card")) {
+        card.classList.toggle("expanded");
+      }
+    });
+  }
+
+  // 상단 고정(📌) 버튼
+  const pinBtn = card.querySelector(`#pin-btn-${res.id}`);
+  if (pinBtn) {
+    pinBtn.addEventListener("click", () => {
+      const idStr = String(res.id);
+      if (uiPrefs.pinnedIds.includes(idStr)) {
+        uiPrefs.pinnedIds = uiPrefs.pinnedIds.filter(x => x !== idStr);
+        showToast("📌 상단 고정이 해제되었습니다.");
+      } else {
+        uiPrefs.pinnedIds.unshift(idStr);
+        showToast(`📌 '${res.biz_name}'을(를) 맨 위에 고정했습니다.`);
+      }
+      saveUiPrefs();
+      renderFilteredLists();
+    });
+  }
+
+  // 한 칸 위로 올리기(▲) 버튼
+  const upBtn = card.querySelector(`#up-btn-${res.id}`);
+  if (upBtn) {
+    upBtn.addEventListener("click", () => {
+      moveReservationUp(res.id, visibleIds);
+    });
+  }
+
+  // 숨기기 / 다시 보이기 버튼
+  const hideBtn = card.querySelector(`#hide-btn-${res.id}`);
+  if (hideBtn) {
+    hideBtn.addEventListener("click", () => {
+      const idStr = String(res.id);
+      if (uiPrefs.hiddenIds.includes(idStr)) {
+        uiPrefs.hiddenIds = uiPrefs.hiddenIds.filter(x => x !== idStr);
+        showToast(`👁️ '${res.biz_name}'을(를) 목록에 다시 표시합니다.`);
+      } else {
+        uiPrefs.hiddenIds.push(idStr);
+        showToast(`🙈 '${res.biz_name}'을(를) 아래 숨긴 목록으로 접어두었습니다.`);
+      }
+      saveUiPrefs();
+      renderFilteredLists();
+    });
+  }
+
   // 이벤트 연결
   card.querySelector(`#toggle-${res.id}`).addEventListener("change", (e) => {
+    res.is_active = e.target.checked;
+    card.classList.toggle("is-paused", !e.target.checked);
     toggleReservationState(res.id, e.target.checked);
     showToast(e.target.checked ? "🔔 모니터링이 활성화되었습니다." : "⏸️ 모니터링이 일시 정지되었습니다.");
   });
@@ -708,8 +901,13 @@ function renderReservationCard(res) {
   card.querySelector(`#del-btn-${res.id}`).addEventListener("click", async () => {
     if (confirm(`'${res.biz_name}' 예약을 삭제하시겠습니까?`)) {
       await deleteReservationItem(res.id);
-      card.remove();
-      updateListCount();
+      const idStr = String(res.id);
+      cachedReservations = cachedReservations.filter(item => String(item.id) !== idStr);
+      uiPrefs.pinnedIds = uiPrefs.pinnedIds.filter(x => x !== idStr);
+      uiPrefs.hiddenIds = uiPrefs.hiddenIds.filter(x => x !== idStr);
+      uiPrefs.customOrder = uiPrefs.customOrder.filter(x => x !== idStr);
+      saveUiPrefs();
+      renderFilteredLists();
       showToast("🗑️ 예약이 삭제되었습니다.");
     }
   });
@@ -850,32 +1048,133 @@ function renderReservationCard(res) {
   return card;
 }
 
-async function renderReservationsList(skipAutoCron = false) {
+function renderFilteredLists() {
   const container = document.getElementById("reservations-list");
   const emptyState = document.getElementById("empty-state");
+  const emptyTitle = document.getElementById("empty-title");
+  const emptyDesc = document.getElementById("empty-desc");
+  const hiddenDrawer = document.getElementById("hidden-drawer");
+  const hiddenContainer = document.getElementById("hidden-reservations-list");
+  const hiddenLabel = document.getElementById("hidden-drawer-label");
+  const hiddenChevron = document.getElementById("hidden-drawer-chevron");
+  const btnHiddenDrawer = document.getElementById("btn-toggle-hidden-drawer");
+
+  if (!container) return;
   container.innerHTML = "";
+  if (hiddenContainer) hiddenContainer.innerHTML = "";
 
-  const list = await loadReservations();
-  updateListCount(list.length);
+  const hiddenSet = new Set(uiPrefs.hiddenIds.map(String));
+  const pinSet = new Set(uiPrefs.pinnedIds.map(String));
 
-  if (list.length === 0) {
-    emptyState.style.display = "flex";
+  const visibleAll = cachedReservations.filter(r => !hiddenSet.has(String(r.id)));
+  const hiddenAll = cachedReservations.filter(r => hiddenSet.has(String(r.id)));
+
+  // 플랫폼별 카운트 갱신 (숨기지 않은 항목 기준)
+  const counts = { all: visibleAll.length, naver: 0, catchtable: 0, nol: 0 };
+  visibleAll.forEach(r => {
+    const k = getPlatformKey(r);
+    if (counts[k] !== undefined) counts[k]++;
+  });
+  ["all", "naver", "catchtable", "nol"].forEach(k => {
+    const el = document.getElementById(`cnt-${k}`);
+    if (el) el.textContent = String(counts[k]);
+  });
+
+  // 필터 탭 활성 상태 동기화
+  document.querySelectorAll("#list-filter-tabs .filter-tab").forEach(btn => {
+    if (btn.dataset.filter === uiPrefs.filter) btn.classList.add("active");
+    else btn.classList.remove("active");
+  });
+
+  // 컴팩트 토글 버튼 동기화
+  const compactBtn = document.getElementById("btn-toggle-compact");
+  const compactLabel = document.getElementById("compact-toggle-label");
+  if (compactBtn && compactBtn.classList) {
+    if (uiPrefs.compact) compactBtn.classList.add("active");
+    else compactBtn.classList.remove("active");
+  }
+  if (compactLabel) compactLabel.textContent = uiPrefs.compact ? "▤ 자세히" : "☰ 간단히";
+
+  updateListCount(cachedReservations.length);
+
+  // 선택된 플랫폼 필터 적용 + 정렬
+  const filtered = visibleAll.filter(r => uiPrefs.filter === "all" || getPlatformKey(r) === uiPrefs.filter);
+  const sortedVisible = sortReservationsByPrefs(filtered);
+  const visibleIds = sortedVisible.map(r => String(r.id));
+
+  if (cachedReservations.length === 0) {
+    if (emptyState) emptyState.style.display = "flex";
+    if (emptyTitle) emptyTitle.textContent = "등록된 예약이 없습니다";
+    if (emptyDesc) emptyDesc.textContent = "위 입력창에 네이버 예약 링크를 붙여넣어 나만의 빈자리 알리미를 시작해 보세요.";
+    if (hiddenDrawer) hiddenDrawer.style.display = "none";
+    setAddSectionCollapsed(false, false);
   } else {
-    emptyState.style.display = "none";
-    list.forEach(res => {
-      container.appendChild(renderReservationCard(res));
-    });
+    if (sortedVisible.length === 0) {
+      if (emptyState) emptyState.style.display = "flex";
+      if (emptyTitle) {
+        emptyTitle.textContent = uiPrefs.filter === "all"
+          ? "표시 중인 예약이 없습니다"
+          : "선택한 사이트의 모니터링 항목이 없습니다";
+      }
+      if (emptyDesc) {
+        emptyDesc.textContent = hiddenAll.length > 0
+          ? "아래 '숨긴 목록' 서랍에서 숨겨둔 항목을 다시 꺼낼 수 있습니다."
+          : "다른 사이트 탭을 선택하거나 새 예약을 추가해 보세요.";
+      }
+    } else {
+      if (emptyState) emptyState.style.display = "none";
+      sortedVisible.forEach((res, idx) => {
+        const isPinned = pinSet.has(String(res.id));
+        const canMoveUp = idx > 0 && (!isPinned ? !pinSet.has(visibleIds[idx - 1]) : true);
+        container.appendChild(renderReservationCard(res, {
+          isPinned,
+          isHidden: false,
+          canMoveUp,
+          compactMode: uiPrefs.compact,
+          visibleIds
+        }));
+      });
+    }
 
+    // 숨긴 목록 서랍 렌더링
+    if (hiddenDrawer && hiddenContainer) {
+      if (hiddenAll.length > 0) {
+        hiddenDrawer.style.display = "flex";
+        if (hiddenLabel) hiddenLabel.textContent = `🙈 숨긴 목록 (${hiddenAll.length}개)`;
+        if (hiddenChevron) hiddenChevron.textContent = uiPrefs.hiddenDrawerOpen ? "접기 ▴" : "펼치기 ▾";
+        if (btnHiddenDrawer) btnHiddenDrawer.setAttribute("aria-expanded", uiPrefs.hiddenDrawerOpen ? "true" : "false");
+        hiddenContainer.style.display = uiPrefs.hiddenDrawerOpen ? "flex" : "none";
+        hiddenAll.forEach(res => {
+          hiddenContainer.appendChild(renderReservationCard(res, {
+            isPinned: false,
+            isHidden: true,
+            canMoveUp: false,
+            compactMode: uiPrefs.compact
+          }));
+        });
+      } else {
+        hiddenDrawer.style.display = "none";
+      }
+    }
+  }
+}
+
+async function renderReservationsList(skipAutoCron = false) {
+  const list = await loadReservations();
+  cachedReservations = Array.isArray(list) ? list : [];
+  renderFilteredLists();
+
+  if (cachedReservations.length > 0) {
     // 활성 예약 중 마지막 확인 시각(updated_at)이 35분 이상(원격 웨이팅은 1분 이상) 경과했으면 백그라운드로 Vercel /api/cron 자동 호출 후 갱신
     if (!skipAutoCron && typeof fetch === "function") {
       const nowMs = Date.now();
-      const needsFullCron = list.some(r => {
+      const needsFullCron = cachedReservations.some(r => {
         if (!r.is_active) return false;
         if (!r.updated_at) return true;
         const diffMin = (nowMs - new Date(r.updated_at).getTime()) / 60000;
         return diffMin >= 35;
       });
-      const needsWaitingCron = list.some(r => {
+      const needsWaitingCron = cachedReservations.some(r => {
         if (!r.is_active) return false;
         const isWait = (r.business_type_id === 88) && String(r.biz_item_id || "").startsWith("waiting");
         if (!isWait) return false;
@@ -912,7 +1211,7 @@ async function renderReservationsList(skipAutoCron = false) {
       clearInterval(window.ctWaitingAutoTimer);
       window.ctWaitingAutoTimer = null;
     }
-    const hasActiveWaiting = list.some(
+    const hasActiveWaiting = cachedReservations.some(
       r => r.is_active && r.business_type_id === 88 && String(r.biz_item_id || "").startsWith("waiting")
     );
     if (hasActiveWaiting && typeof setInterval === "function" && typeof fetch === "function") {
@@ -2311,6 +2610,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const parsed = parseAnyBookingUrl(cleanUrl);
     if (!parsed) return;
 
+    // 공유 링크 감지 시 접혀 있던 추가 섹션 자동 펼침
+    setAddSectionCollapsed(false, false);
+
     if (parsed.platform === "catchtable") {
       switchTab(tabCt);
       if (ctSearchInput) {
@@ -2392,6 +2694,60 @@ document.addEventListener("DOMContentLoaded", async () => {
     window.addEventListener("focus", () => {
       setTimeout(checkClipboardOnFocus, 300);
     });
+  }
+
+  // -------------------------------------------------------------------------
+  // E. 모바일 편의 UI 컨트롤러 (추가창 접기, 플랫폼 필터, 컴팩트 모드, 숨김 서랍, 맨 위로)
+  // -------------------------------------------------------------------------
+  const btnToggleAdd = document.getElementById("btn-toggle-add-section");
+  if (btnToggleAdd) {
+    setAddSectionCollapsed(uiPrefs.addCollapsed, false);
+    btnToggleAdd.addEventListener("click", () => {
+      setAddSectionCollapsed(!uiPrefs.addCollapsed, true);
+    });
+  }
+
+  document.querySelectorAll("#list-filter-tabs .filter-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      uiPrefs.filter = btn.dataset.filter || "all";
+      saveUiPrefs();
+      renderFilteredLists();
+    });
+  });
+
+  const btnToggleCompact = document.getElementById("btn-toggle-compact");
+  if (btnToggleCompact) {
+    btnToggleCompact.addEventListener("click", () => {
+      uiPrefs.compact = !uiPrefs.compact;
+      saveUiPrefs();
+      renderFilteredLists();
+      showToast(uiPrefs.compact ? "☰ 간단히 보기 모드 (카드를 누르면 펼쳐집니다)" : "▤ 자세히 보기 모드");
+    });
+  }
+
+  const btnToggleHiddenDrawer = document.getElementById("btn-toggle-hidden-drawer");
+  if (btnToggleHiddenDrawer) {
+    btnToggleHiddenDrawer.addEventListener("click", () => {
+      uiPrefs.hiddenDrawerOpen = !uiPrefs.hiddenDrawerOpen;
+      saveUiPrefs();
+      renderFilteredLists();
+    });
+  }
+
+  const btnScrollTop = document.getElementById("btn-scroll-top");
+  if (btnScrollTop) {
+    btnScrollTop.addEventListener("click", () => {
+      if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+    if (typeof window !== "undefined") {
+      window.addEventListener("scroll", () => {
+        const y = window.scrollY || 0;
+        if (y > 240) btnScrollTop.classList.add("visible");
+        else btnScrollTop.classList.remove("visible");
+      });
+    }
   }
 
   // 초기 예약 목록 렌더링
