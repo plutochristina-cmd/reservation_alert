@@ -36,11 +36,16 @@ def run():
     print("=" * 60)
 
     public_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public")
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+    except Exception:
+        pass
     import vault
     token = vault.get_secret("VERCEL_TOKEN", "")
     if not token:
         token = os.environ.get("VERCEL_TOKEN", "")
-    cmd = ["cmd.exe", "/c", f"npx vercel --prod --token {token} --yes"]
+    cmd = ["cmd.exe", "/c", f"npx vercel --prod --token {token} --yes"] if token else ["cmd.exe", "/c", "npx vercel --prod --yes"]
     
     deploy_result = subprocess.run(cmd, cwd=public_dir)
     if deploy_result.returncode != 0:
